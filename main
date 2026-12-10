@@ -1,0 +1,17 @@
+import streamlit as st
+import joblib
+
+# Load trained model
+model = joblib.load("models/pvs_model.pkl")
+
+# Page configuration
+st.set_page_config(
+    page_title="PVS | Predictive Vehicle Safety",
+    page_icon="🚗",
+    layout="wide"
+)
+
+st.title("PVS — Predictive Vehicle Safety")
+st.write("Vehicle Grip Limit Prediction System")
+
+st.success("Machine Learning Model Loaded Successfully!")
