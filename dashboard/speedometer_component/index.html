@@ -1,0 +1,574 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: transparent;
+            font-family: Arial, sans-serif;
+        }
+
+        #container {
+            width: 100%;
+            height: 405px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .gauge-shell {
+            width: 100%;
+            max-width: 430px;
+            height: 400px;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+            touch-action: none;
+            user-select: none;
+            cursor: crosshair;
+        }
+
+        .outer-ring {
+            fill: #10151c;
+            stroke: #66717e;
+            stroke-width: 2;
+        }
+
+        .inner-ring {
+            fill: none;
+            stroke: #293440;
+            stroke-width: 2;
+        }
+
+        .gauge-bg {
+            fill: none;
+            stroke: #29333e;
+            stroke-width: 13;
+            stroke-linecap: round;
+        }
+
+        .gauge-progress {
+            fill: none;
+            stroke: #d33b48;
+            stroke-width: 4;
+            stroke-linecap: round;
+            filter: drop-shadow(0 0 5px rgba(230, 45, 65, .65));
+        }
+
+        .tick {
+            stroke: #aab4bf;
+            stroke-width: 1.4;
+        }
+
+        .tick.medium {
+            stroke: #d2d9e1;
+            stroke-width: 2;
+        }
+
+        .tick.major {
+            stroke: #f3f5f7;
+            stroke-width: 2.8;
+        }
+
+        .tick-label {
+            fill: #e8edf2;
+            font-size: 13px;
+            font-weight: 600;
+            text-anchor: middle;
+            dominant-baseline: middle;
+        }
+
+        .brand {
+            fill: #aab9c9;
+            font-size: 12px;
+            font-weight: bold;
+            letter-spacing: 4px;
+            text-anchor: middle;
+        }
+
+        .needle-shadow {
+            stroke: #000;
+            stroke-width: 9;
+            stroke-linecap: round;
+            opacity: .5;
+        }
+
+        .needle {
+            stroke: #e43c4b;
+            stroke-width: 4;
+            stroke-linecap: round;
+            filter: drop-shadow(0 0 4px rgba(255, 40, 65, .65));
+        }
+
+        .needle-center {
+            fill: #d7dce2;
+            stroke: #6d7782;
+            stroke-width: 3;
+        }
+
+        .center-cap {
+            fill: #d43a49;
+        }
+
+        .digital-box {
+            fill: #111a23;
+            stroke: #344353;
+            stroke-width: 1;
+        }
+
+        .digital-speed {
+            fill: #eaf3ff;
+            font-size: 19px;
+            font-weight: bold;
+            text-anchor: middle;
+            dominant-baseline: middle;
+        }
+
+        .digital-unit {
+            fill: #91a5b8;
+            font-size: 8px;
+            letter-spacing: 1.5px;
+            text-anchor: middle;
+        }
+
+        .drag-hint {
+            position: absolute;
+            bottom: 3px;
+            left: 0;
+            right: 0;
+            color: #788898;
+            font-size: 10px;
+            text-align: center;
+            letter-spacing: 1px;
+            pointer-events: none;
+        }
+
+        #error {
+            display: none;
+            color: #ff6b6b;
+            font-size: 13px;
+            text-align: center;
+            padding: 15px;
+        }
+    </style>
+</head>
+
+<body>
+
+<div id="container">
+    <div class="gauge-shell">
+
+        <svg id="gauge" viewBox="0 0 420 370">
+
+            <defs>
+                <radialGradient id="faceGradient">
+                    <stop offset="0%" stop-color="#202b37"/>
+                    <stop offset="75%" stop-color="#111820"/>
+                    <stop offset="100%" stop-color="#080c11"/>
+                </radialGradient>
+            </defs>
+
+            <circle cx="210" cy="190" r="165"
+                    fill="url(#faceGradient)"
+                    class="outer-ring"/>
+
+            <circle cx="210" cy="190" r="153"
+                    class="inner-ring"/>
+
+            <path id="gaugeTrack" class="gauge-bg"/>
+
+            <path id="progressArc" class="gauge-progress"/>
+
+            <g id="ticks"></g>
+            <g id="labels"></g>
+
+            <text x="210" y="105" class="brand">
+                INTELLIGENT
+            </text>
+
+            <text x="210" y="121" class="brand"
+                  style="font-size:9px; letter-spacing:3px;">
+                CORNERING ASSISTANT
+            </text>
+
+            <rect x="162" y="250" width="96" height="43"
+                  rx="6" class="digital-box"/>
+
+            <text id="digitalSpeed" x="210" y="270"
+                  class="digital-speed">120</text>
+
+            <text x="210" y="306" class="digital-unit">
+                KM/H
+            </text>
+
+            <line id="needleShadow"
+                  x1="210" y1="190"
+                  x2="210" y2="67"
+                  class="needle-shadow"/>
+
+            <line id="needle"
+                  x1="210" y1="190"
+                  x2="210" y2="67"
+                  class="needle"/>
+
+            <circle cx="210" cy="190" r="11"
+                    class="needle-center"/>
+
+            <circle cx="210" cy="190" r="5"
+                    class="center-cap"/>
+
+        </svg>
+
+        <div class="drag-hint">
+            DRAG THE NEEDLE TO SET SPEED
+        </div>
+
+    </div>
+</div>
+
+<div id="error">
+    Streamlit connection could not be initialized.
+</div>
+
+<script>
+    // ==========================================
+    // CONFIGURATION
+    // ==========================================
+
+    const MIN_SPEED = 0;
+    const MAX_SPEED = 220;
+
+    const CX = 210;
+    const CY = 190;
+
+    const START_ANGLE = 135;
+    const RANGE_ANGLE = 270;
+    const END_ANGLE = START_ANGLE + RANGE_ANGLE;
+
+    let currentSpeed = 120;
+    let streamlitReady = false;
+    let dragging = false;
+
+    // ==========================================
+    // ELEMENTS
+    // ==========================================
+
+    const gauge = document.getElementById("gauge");
+    const needle = document.getElementById("needle");
+    const needleShadow = document.getElementById("needleShadow");
+
+    const progressArc = document.getElementById("progressArc");
+
+    const ticks = document.getElementById("ticks");
+    const labels = document.getElementById("labels");
+
+    const digitalSpeed = document.getElementById("digitalSpeed");
+    const errorBox = document.getElementById("error");
+
+    // ==========================================
+    // STREAMLIT COMMUNICATION
+    // ==========================================
+
+    function sendToStreamlit(type, payload = {}) {
+        window.parent.postMessage(
+            {
+                type: type,
+                ...payload
+            },
+            "*"
+        );
+    }
+
+    function setComponentValue(value) {
+        sendToStreamlit("streamlit:setComponentValue", {
+            value: value,
+            dataType: "json"
+        });
+    }
+
+    function setFrameHeight(height) {
+        sendToStreamlit("streamlit:setFrameHeight", {
+            height: height
+        });
+    }
+
+    // ==========================================
+    // GAUGE GEOMETRY
+    // ==========================================
+
+    function polar(radius, angle) {
+        const rad = angle * Math.PI / 180;
+
+        return {
+            x: CX + radius * Math.cos(rad),
+            y: CY + radius * Math.sin(rad)
+        };
+    }
+
+    function describeArc(radius, start, end) {
+        const p1 = polar(radius, start);
+        const p2 = polar(radius, end);
+
+        return `M ${p1.x} ${p1.y} A ${radius} ${radius} 0 1 1 ${p2.x} ${p2.y}`;
+    }
+
+    // ==========================================
+    // BUILD GAUGE
+    // ==========================================
+
+    function buildGauge() {
+
+        document.getElementById("gaugeTrack").setAttribute(
+            "d",
+            describeArc(143, START_ANGLE, END_ANGLE)
+        );
+
+        for (let speed = 0; speed <= MAX_SPEED; speed += 5) {
+
+            const angle =
+                START_ANGLE + (speed / MAX_SPEED) * RANGE_ANGLE;
+
+            const major = speed % 20 === 0;
+            const medium = speed % 10 === 0;
+
+            const outer = polar(139, angle);
+
+            const inner = polar(
+                major ? 119 : medium ? 125 : 131,
+                angle
+            );
+
+            const line = document.createElementNS(
+                "http://www.w3.org/2000/svg",
+                "line"
+            );
+
+            line.setAttribute("x1", outer.x);
+            line.setAttribute("y1", outer.y);
+            line.setAttribute("x2", inner.x);
+            line.setAttribute("y2", inner.y);
+
+            line.setAttribute(
+                "class",
+                major ? "tick major" :
+                medium ? "tick medium" : "tick"
+            );
+
+            ticks.appendChild(line);
+
+            if (major) {
+
+                const position = polar(101, angle);
+
+                const label = document.createElementNS(
+                    "http://www.w3.org/2000/svg",
+                    "text"
+                );
+
+                label.setAttribute("x", position.x);
+                label.setAttribute("y", position.y);
+                label.setAttribute("class", "tick-label");
+
+                label.textContent = speed;
+
+                labels.appendChild(label);
+            }
+        }
+    }
+
+    // ==========================================
+    // UPDATE SPEED
+    // ==========================================
+
+    function updateGauge(speed, sendValue = false) {
+
+        currentSpeed = Math.max(
+            MIN_SPEED,
+            Math.min(MAX_SPEED, Math.round(Number(speed) || 0))
+        );
+
+        const angle =
+            START_ANGLE +
+            (currentSpeed / MAX_SPEED) * RANGE_ANGLE;
+
+        const tip = polar(119, angle);
+
+        needle.setAttribute("x2", tip.x);
+        needle.setAttribute("y2", tip.y);
+
+        needleShadow.setAttribute("x2", tip.x);
+        needleShadow.setAttribute("y2", tip.y);
+
+        progressArc.setAttribute(
+            "d",
+            describeArc(143, START_ANGLE, angle)
+        );
+
+        digitalSpeed.textContent =
+            String(currentSpeed).padStart(3, "0");
+
+        if (sendValue && streamlitReady) {
+            setComponentValue(currentSpeed);
+        }
+    }
+
+    // ==========================================
+    // POINTER TO SPEED
+    // ==========================================
+
+    function getSpeedFromPointer(event) {
+
+        const rect = gauge.getBoundingClientRect();
+
+        const point = gauge.createSVGPoint();
+
+        point.x = event.clientX;
+        point.y = event.clientY;
+
+        const svgPoint = point.matrixTransform(
+            gauge.getScreenCTM().inverse()
+        );
+
+        const dx = svgPoint.x - CX;
+        const dy = svgPoint.y - CY;
+
+        let angle = Math.atan2(dy, dx) * 180 / Math.PI;
+
+        if (angle < 0) {
+            angle += 360;
+        }
+
+        let relative = angle - START_ANGLE;
+
+        if (relative < 0) {
+            relative += 360;
+        }
+
+        if (relative > RANGE_ANGLE) {
+
+            const distanceToEnd = relative - RANGE_ANGLE;
+            const distanceToStart = 360 - relative;
+
+            return distanceToEnd < distanceToStart
+                ? MAX_SPEED
+                : MIN_SPEED;
+        }
+
+        return (relative / RANGE_ANGLE) * MAX_SPEED;
+    }
+
+    // ==========================================
+    // DRAG INTERACTION
+    // ==========================================
+
+    gauge.addEventListener("pointerdown", function(event) {
+
+        dragging = true;
+
+        gauge.setPointerCapture(event.pointerId);
+
+        updateGauge(
+            getSpeedFromPointer(event),
+            true
+        );
+    });
+
+    gauge.addEventListener("pointermove", function(event) {
+
+        if (!dragging) return;
+
+        updateGauge(
+            getSpeedFromPointer(event),
+            true
+        );
+    });
+
+    gauge.addEventListener("pointerup", function() {
+        dragging = false;
+    });
+
+    gauge.addEventListener("pointercancel", function() {
+        dragging = false;
+    });
+
+    // ==========================================
+    // RECEIVE DATA FROM PYTHON
+    // ==========================================
+
+    function onRender(event) {
+
+        const message = event.data;
+
+        if (!message || message.type !== "streamlit:render") {
+            return;
+        }
+
+        const args = message.args || {};
+
+        if (args.speed !== undefined) {
+
+            updateGauge(
+                args.speed,
+                false
+            );
+        }
+    }
+
+    // ==========================================
+    // INITIALIZATION
+    // ==========================================
+
+    function initialize() {
+
+        buildGauge();
+
+        updateGauge(currentSpeed, false);
+
+        window.addEventListener("message", onRender);
+
+        sendToStreamlit("streamlit:componentReady", {
+            apiVersion: 1
+        });
+
+        setFrameHeight(405);
+
+        streamlitReady = true;
+
+        errorBox.style.display = "none";
+    }
+
+    try {
+        initialize();
+    } catch (error) {
+
+        console.error(
+            "ICA Speedometer initialization error:",
+            error
+        );
+
+        errorBox.style.display = "block";
+    }
+
+</script>
+
+</body>
+</html>
